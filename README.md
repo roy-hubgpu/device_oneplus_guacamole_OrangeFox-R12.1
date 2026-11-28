@@ -6,16 +6,7 @@
 
 ---
 
-## ☁️ 使用 GitHub Actions 雲端自動編譯（推薦，Windows 也能用）
-
-1. 在 GitHub 建立一個新的 Repository（公開或私人皆可，例如 `device_oneplus_guacamole_fox12.1`）。
-2. 將本資料夾內**所有檔案**（包含隱藏資料夾 `.github/workflows/build-orangefox.yml`）上傳到該 Repository。
-3. 打開 Repository 的 **Settings → Actions → General → Workflow permissions**，確認勾選 **Read and write permissions**（以便自動建立 Release）。
-4. 點選上方分頁 **Actions → Build OrangeFox R12 (OnePlus 7 Pro - guacamole) → Run workflow**。
-5. 可自訂 `maintainer`、`fox_version`（預設 `R12.1`）、`build_type`（預設 `Unofficial`），按下 **Run workflow**。
-6. 等待約 25–45 分鐘編譯完成後，即可在 **Actions Artifacts** 或 **Releases** 頁面下載 `OrangeFox-*.zip` 與 `OrangeFox-*.img`！
-
----
+## ☁️ 此專案使用 GitHub Actions 雲端自動編譯
 
 ## 💻 本機 Linux / WSL2 編譯指令（選用）
 
