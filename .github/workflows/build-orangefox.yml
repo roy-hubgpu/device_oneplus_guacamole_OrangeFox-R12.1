@@ -104,7 +104,7 @@ jobs:
       - name: Build OrangeFox R12 (bootimage)
         env:
           OF_MAINTAINER: ${{ inputs.maintainer || 'CustomBuild' }}
-          FOX_VERSION: ${{ inputs.fox_version || 'R12.1' }}
+          FOX_MAINTAINER_PATCH_VERSION: '1'
           FOX_BUILD_TYPE: ${{ inputs.build_type || 'Unofficial' }}
         run: |
           cd "$HOME/fox_12.1"
@@ -112,12 +112,10 @@ jobs:
           export LC_ALL="C"
 
           set +e
-          set -x
           source build/envsetup.sh
           source device/oneplus/guacamole/vendorsetup.sh guacamole
           lunch twrp_guacamole-eng
           LUNCH_RC=$?
-          set +x
           set -e
           if [ $LUNCH_RC -ne 0 ]; then
             echo "lunch failed with exit code $LUNCH_RC"
