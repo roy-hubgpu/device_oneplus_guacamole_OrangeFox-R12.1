@@ -46,11 +46,11 @@ jobs:
           sudo apt-get clean
           df -h
 
-      - name: Configure Swap Space (8GB)
+      - name: Configure Swap Space (12GB)
         run: |
           sudo swapoff -a || true
           sudo rm -f /swapfile
-          sudo fallocate -l 8G /swapfile
+          sudo fallocate -l 12G /swapfile
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile
           sudo swapon /swapfile
@@ -122,7 +122,7 @@ jobs:
             exit $LUNCH_RC
           fi
 
-          mka -j$(nproc --all) adbd bootimage
+          mka -j2 adbd bootimage
 
       - name: Collect Build Outputs
         id: collect
