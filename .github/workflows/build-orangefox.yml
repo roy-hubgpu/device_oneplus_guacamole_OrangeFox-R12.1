@@ -111,9 +111,17 @@ jobs:
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL="C"
 
+          set +e
           source build/envsetup.sh
           source device/oneplus/guacamole/vendorsetup.sh guacamole
           lunch twrp_guacamole-eng
+          LUNCH_RC=$?
+          set -e
+          if [ $LUNCH_RC -ne 0 ]; then
+            echo "lunch failed with exit code $LUNCH_RC"
+            exit $LUNCH_RC
+          fi
+
           mka -j$(nproc --all) adbd bootimage
 
       - name: Collect Build Outputs
@@ -154,3 +162,17 @@ jobs:
           name: OrangeFox ${{ inputs.fox_version || 'R12.1' }} for OnePlus 7 Pro (guacamole)
           body: |
             ### OrangeFox Recovery for OnePlus 7 Pro (`guacamole`)
+            - **Branch**: `fox_12.1`
+            - **Version**: `${{ inputs.fox_version || 'R12.1' }}`
+            - **Build Type**: `${{ inputs.build_type || 'Unofficial' }}`
+            - **Maintainer**: `${{ inputs.maintainer || 'CustomBuild' }}`
+
+            #### Flashing Instructions (A/B Recovery-as-Boot)
+            1. Boot into Fastboot mode (`adb reboot bootloader`).
+            2. Temporarily boot the recovery image:
+               ```bash
+               fastboot boot OrangeFox-*.img
+               ```
+               *(or `fastboot boot OrangeFox-guacamole-boot.img`)*
+            3. Once inside OrangeFox, flash the `OrangeFox-*.zip` installer to install permanently to both A/B slots.
+          files: release_files/*
