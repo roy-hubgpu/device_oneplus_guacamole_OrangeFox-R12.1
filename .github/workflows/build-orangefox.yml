@@ -48,6 +48,8 @@ jobs:
 
       - name: Configure Swap Space (8GB)
         run: |
+          sudo swapoff -a || true
+          sudo rm -f /swapfile
           sudo fallocate -l 8G /swapfile
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile
@@ -152,17 +154,3 @@ jobs:
           name: OrangeFox ${{ inputs.fox_version || 'R12.1' }} for OnePlus 7 Pro (guacamole)
           body: |
             ### OrangeFox Recovery for OnePlus 7 Pro (`guacamole`)
-            - **Branch**: `fox_12.1`
-            - **Version**: `${{ inputs.fox_version || 'R12.1' }}`
-            - **Build Type**: `${{ inputs.build_type || 'Unofficial' }}`
-            - **Maintainer**: `${{ inputs.maintainer || 'CustomBuild' }}`
-
-            #### Flashing Instructions (A/B Recovery-as-Boot)
-            1. Boot into Fastboot mode (`adb reboot bootloader`).
-            2. Temporarily boot the recovery image:
-               ```bash
-               fastboot boot OrangeFox-*.img
-               ```
-               *(or `fastboot boot OrangeFox-guacamole-boot.img`)*
-            3. Once inside OrangeFox, flash the `OrangeFox-*.zip` installer to install permanently to both A/B slots.
-          files: release_files/*
