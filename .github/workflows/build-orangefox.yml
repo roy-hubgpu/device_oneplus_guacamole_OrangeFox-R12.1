@@ -1,0 +1,168 @@
+name: Build OrangeFox R12 (OnePlus 7 Pro - guacamole)
+
+on:
+  workflow_dispatch:
+    inputs:
+      maintainer:
+        description: 'Maintainer Name (OF_MAINTAINER)'
+        required: false
+        default: 'CustomBuild'
+      fox_version:
+        description: 'OrangeFox Version (FOX_VERSION)'
+        required: false
+        default: 'R12.1'
+      build_type:
+        description: 'Build Type (Unofficial / Beta / Stable)'
+        required: false
+        default: 'Unofficial'
+      publish_release:
+        description: 'Also publish outputs to GitHub Releases'
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build OrangeFox fox_12.1 (guacamole)
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout Device Tree
+        uses: actions/checkout@v4
+        with:
+          path: device_guacamole
+
+      - name: Free Disk Space
+        run: |
+          df -h
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/local/share/boost
+          sudo apt-get clean
+          df -h
+
+      - name: Configure Swap Space (8GB)
+        run: |
+          sudo fallocate -l 8G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
+
+      - name: Install Build Dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends \
+            aria2 bc bison build-essential ccache cpio curl flex \
+            g++-multilib gcc-multilib git gnupg gperf imagemagick \
+            lib32ncurses5-dev lib32readline-dev lib32z1-dev libc6-dev-i386 \
+            libgl1-mesa-dev liblz4-tool libncurses5 libncurses5-dev \
+            libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop \
+            pngcrush python3 python-is-python3 rsync schedtool \
+            squashfs-tools unzip xsltproc zip zlib1g-dev
+          mkdir -p ~/bin
+          curl -sL https://storage.googleapis.com/git-repo-downloads/repo -o ~/bin/repo
+          chmod a+x ~/bin/repo
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Sync OrangeFox fox_12.1 Sources
+        run: |
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@github.com"
+          git config --global color.ui false
+
+          mkdir -p "$HOME/OrangeFox_sync"
+          cd "$HOME/OrangeFox_sync"
+          git clone https://gitlab.com/OrangeFox/sync.git
+          cd sync
+          ./orangefox_sync.sh --branch 12.1 --path "$HOME/fox_12.1"
+
+      - name: Clone Device & Kernel Trees
+        run: |
+          cd "$HOME/fox_12.1"
+
+          # Copy guacamole device tree from this repository
+          rm -rf device/oneplus/guacamole
+          mkdir -p device/oneplus/guacamole
+          rsync -av --exclude='.git' --exclude='.github' "$GITHUB_WORKSPACE/device_guacamole/" device/oneplus/guacamole/
+
+          # Clone TeamWin sm8150-common (android-12.1)
+          rm -rf device/oneplus/sm8150-common
+          git clone --depth=1 -b android-12.1 https://github.com/TeamWin/android_device_oneplus_sm8150-common.git device/oneplus/sm8150-common
+
+          # Clone sm8150 kernel (android-12.1)
+          rm -rf kernel/oneplus/sm8150
+          git clone --depth=1 -b android-12.1 https://github.com/nebrassy/android_kernel_oneplus_sm8150.git kernel/oneplus/sm8150
+
+      - name: Build OrangeFox R12 (bootimage)
+        env:
+          OF_MAINTAINER: ${{ inputs.maintainer || 'CustomBuild' }}
+          FOX_VERSION: ${{ inputs.fox_version || 'R12.1' }}
+          FOX_BUILD_TYPE: ${{ inputs.build_type || 'Unofficial' }}
+        run: |
+          cd "$HOME/fox_12.1"
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export LC_ALL="C"
+
+          source build/envsetup.sh
+          source device/oneplus/guacamole/vendorsetup.sh guacamole
+          lunch twrp_guacamole-eng
+          mka -j$(nproc --all) adbd bootimage
+
+      - name: Collect Build Outputs
+        id: collect
+        run: |
+          OUT_DIR="$HOME/fox_12.1/out/target/product/guacamole"
+          STAGE_DIR="$GITHUB_WORKSPACE/release_files"
+          mkdir -p "$STAGE_DIR"
+
+          echo "=== Output directory contents ==="
+          ls -lh "$OUT_DIR"/OrangeFox* "$OUT_DIR"/boot.img 2>/dev/null || true
+
+          cp "$OUT_DIR"/OrangeFox-*.zip "$STAGE_DIR/" 2>/dev/null || true
+          cp "$OUT_DIR"/OrangeFox-*.img "$STAGE_DIR/" 2>/dev/null || true
+          cp "$OUT_DIR"/boot.img "$STAGE_DIR/OrangeFox-guacamole-boot.img" 2>/dev/null || true
+
+          ls -lh "$STAGE_DIR"
+          if [ -z "$(ls -A "$STAGE_DIR")" ]; then
+            echo "ERROR: No OrangeFox output files found!"
+            exit 1
+          fi
+
+          TAG="OFOX-${{ inputs.fox_version || 'R12.1' }}-guacamole-$(date +%Y%m%d-%H%M)"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: OrangeFox-${{ inputs.fox_version || 'R12.1' }}-guacamole
+          path: release_files/*
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: ${{ inputs.publish_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.collect.outputs.tag }}
+          name: OrangeFox ${{ inputs.fox_version || 'R12.1' }} for OnePlus 7 Pro (guacamole)
+          body: |
+            ### OrangeFox Recovery for OnePlus 7 Pro (`guacamole`)
+            - **Branch**: `fox_12.1`
+            - **Version**: `${{ inputs.fox_version || 'R12.1' }}`
+            - **Build Type**: `${{ inputs.build_type || 'Unofficial' }}`
+            - **Maintainer**: `${{ inputs.maintainer || 'CustomBuild' }}`
+
+            #### Flashing Instructions (A/B Recovery-as-Boot)
+            1. Boot into Fastboot mode (`adb reboot bootloader`).
+            2. Temporarily boot the recovery image:
+               ```bash
+               fastboot boot OrangeFox-*.img
+               ```
+               *(or `fastboot boot OrangeFox-guacamole-boot.img`)*
+            3. Once inside OrangeFox, flash the `OrangeFox-*.zip` installer to install permanently to both A/B slots.
+          files: release_files/*
