@@ -112,10 +112,12 @@ jobs:
           export LC_ALL="C"
 
           set +e
+          set -x
           source build/envsetup.sh
           source device/oneplus/guacamole/vendorsetup.sh guacamole
           lunch twrp_guacamole-eng
           LUNCH_RC=$?
+          set +x
           set -e
           if [ $LUNCH_RC -ne 0 ]; then
             echo "lunch failed with exit code $LUNCH_RC"
